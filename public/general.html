@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>General Assistant</title>
+  <link rel="stylesheet" href="chat.css" />
+  <style>
+    .bot-avatar { background: #EEEDFE; }
+    .msg.bot .msg-avatar { background: #EEEDFE; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <a href="index.html">← Back</a>
+  <span class="divider">|</span>
+  <div class="bot-avatar">🤖</div>
+  <div class="header-info">
+    <h1>General Assistant</h1>
+    <p><span class="status-dot"></span>Online · Responds instantly</p>
+  </div>
+</div>
+
+<div class="chat-wrap" id="chat"></div>
+
+<div style="max-width:760px;width:100%;margin:0 auto;">
+  <div class="input-area">
+    <textarea id="input" rows="1" placeholder="Ask me anything…"></textarea>
+    <button class="send-btn" id="sendBtn" title="Send">➤</button>
+  </div>
+  <div class="input-hint">Demo mode · No data stored</div>
+</div>
+
+<script>
+const BOT_NAME = "Aria";
+const BOT_EMOJI = "🤖";
+
+const RESPONSES = {
+  greet: {
+    match: /\b(hi|hello|hey|howdy|sup|good morning|good evening)\b/i,
+    replies: [
+      "Hey there! 👋 I'm Aria, your general assistant. What can I help you with today?",
+      "Hello! Great to see you. I can help with writing, research, brainstorming, or any questions you have.",
+      "Hi! I'm here and ready to help. What's on your mind?"
+    ],
+    quick: ["Summarise something", "Help me brainstorm", "Answer a question"]
+  },
+  help: {
+    match: /\b(what can you do|help|capabilities|features|how do you work)\b/i,
+    replies: [
+      "I can help with a wide range of tasks:\n\n• 📝 Writing & editing\n• 💡 Brainstorming ideas\n• 🔍 Research & summaries\n• 📊 Explaining complex topics\n• 🗂️ Planning & organisation\n\nJust ask and I'll do my best!",
+    ],
+    quick: ["Write something for me", "Explain a concept", "Summarise text"]
+  },
+  summarise: {
+    match: /\b(summar|tldr|tl;dr|short version|brief)\b/i,
+    replies: [
+      "Sure! Paste the text you'd like summarised and I'll give you a clear, concise version.",
+      "Happy to summarise! Share the content and I'll extract the key points for you."
+    ],
+    quick: ["Make it bullet points", "Make it one sentence", "Translate it too"]
+  },
+  brainstorm: {
+    match: /\b(brainstorm|ideas|think of|suggest|creative)\b/i,
+    replies: [
+      "Love a good brainstorm! Tell me the topic or challenge and I'll generate a list of ideas to get you started.",
+      "Let's get creative! What's the subject? Give me a topic and I'll come up with fresh angles and ideas."
+    ],
+    quick: ["Blog post ideas", "Product name ideas", "Marketing campaign ideas"]
+  },
+  explain: {
+    match: /\b(explain|what is|what are|define|definition|describe|how does)\b/i,
+    replies: [
+      "Great question! I'll break it down in simple terms. What specifically would you like explained?",
+      "Sure, I can explain that. Give me the topic and I'll walk you through it step by step."
+    ],
+    quick: ["Explain AI", "Explain machine learning", "Explain quantum computing"]
+  },
+  write: {
+    match: /\b(write|draft|compose|create|generate)\b/i,
+    replies: [
+      "Happy to help you write! What kind of content do you need — email, blog post, social caption, proposal?",
+      "I'd love to help write that. Give me a brief description of what you need and any tone preferences."
+    ],
+    quick: ["Write an email", "Write a blog intro", "Write a bio"]
+  },
+  thanks: {
+    match: /\b(thank|thanks|cheers|appreciate|helpful)\b/i,
+    replies: [
+      "You're welcome! Let me know if there's anything else I can help with. 😊",
+      "Happy to help! Don't hesitate to ask if you need anything else.",
+      "Anytime! That's what I'm here for."
+    ],
+    quick: ["Ask another question", "Start over"]
+  },
+  bye: {
+    match: /\b(bye|goodbye|see you|cya|ttyl|take care)\b/i,
+    replies: [
+      "Goodbye! It was great chatting with you. Come back anytime! 👋",
+      "Take care! Feel free to return whenever you need help."
+    ]
+  },
+  fallback: {
+    replies: [
+      "That's an interesting one! While I'm running in demo mode right now, a live version of me could give you a detailed and useful answer. What else can I help with?",
+      "Good question! In a full deployment I'd dive deep into that for you. Is there something else I can assist with in the meantime?",
+      "I'm in demo mode, so my responses are illustrative — but a production version would handle that beautifully. Want to try something else?",
+      "Great topic! My demo responses are limited, but the real assistant would provide thorough, accurate information on that. What else would you like to explore?"
+    ],
+    quick: ["What can you do?", "Try another topic", "Tell me more"]
+  }
+};
+
+function getResponse(text) {
+  for (const [, config] of Object.entries(RESPONSES)) {
+    if (config.match && config.match.test(text)) {
+      const reply = config.replies[Math.floor(Math.random() * config.replies.length)];
+      return { text: reply, quick: config.quick || [] };
+    }
+  }
+  const fb = RESPONSES.fallback;
+  return { text: fb.replies[Math.floor(Math.random() * fb.replies.length)], quick: fb.quick };
+}
+
+function now() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function appendMsg(role, text, quick = []) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = role === 'bot' ? BOT_EMOJI : '🧑';
+
+  const col = document.createElement('div');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.style.whiteSpace = 'pre-wrap';
+  bubble.textContent = text;
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = now();
+
+  col.appendChild(bubble);
+  col.appendChild(time);
+
+  if (quick.length) {
+    const qr = document.createElement('div');
+    qr.className = 'quick-replies';
+    quick.forEach(q => {
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.textContent = q;
+      btn.onclick = () => { sendMessage(q); qr.remove(); };
+      qr.appendChild(btn);
+    });
+    col.appendChild(qr);
+  }
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(col);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showTyping() {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot typing';
+  wrap.id = 'typing';
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = BOT_EMOJI;
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  [0,1,2].forEach(i => { const d = document.createElement('div'); d.className='dot'; bubble.appendChild(d); });
+  wrap.appendChild(avatar); wrap.appendChild(bubble);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() {
+  document.getElementById('typing')?.remove();
+}
+
+function sendMessage(text) {
+  if (!text.trim()) return;
+  appendMsg('user', text);
+  document.getElementById('input').value = '';
+  document.getElementById('sendBtn').disabled = true;
+
+  showTyping();
+  const delay = 900 + Math.random() * 700;
+  setTimeout(() => {
+    removeTyping();
+    const res = getResponse(text);
+    appendMsg('bot', res.text, res.quick);
+    document.getElementById('sendBtn').disabled = false;
+  }, delay);
+}
+
+// Boot greeting
+setTimeout(() => {
+  appendMsg('bot',
+    `Hi! I'm ${BOT_NAME}, your general assistant. 👋\n\nI can help with writing, brainstorming, research, explanations, and much more. What would you like to explore?`,
+    ["What can you do?", "Help me brainstorm", "Write something for me"]
+  );
+}, 400);
+
+// Input handlers
+document.getElementById('sendBtn').addEventListener('click', () => {
+  sendMessage(document.getElementById('input').value);
+});
+document.getElementById('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(e.target.value); }
+});
+document.getElementById('input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>

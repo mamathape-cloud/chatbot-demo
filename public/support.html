@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Support</title>
+  <link rel="stylesheet" href="chat.css" />
+  <style>
+    .bot-avatar { background: #E1F5EE; }
+    .msg.bot .msg-avatar { background: #E1F5EE; }
+    .info-card {
+      background: #f8fbff;
+      border: 1px solid #d0e6f7;
+      border-radius: 12px;
+      padding: 0.8rem 1rem;
+      margin-top: 8px;
+      font-size: 0.86rem;
+      color: #334;
+      line-height: 1.6;
+    }
+    .info-card strong { color: #111; }
+    .tag {
+      display: inline-block;
+      background: #E1F5EE;
+      color: #0F6E56;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <a href="index.html">← Back</a>
+  <span class="divider">|</span>
+  <div class="bot-avatar">🎧</div>
+  <div class="header-info">
+    <h1>Support Bot</h1>
+    <p><span class="status-dot"></span>Online · Avg. response &lt;1 min</p>
+  </div>
+</div>
+
+<div class="chat-wrap" id="chat"></div>
+
+<div style="max-width:760px;width:100%;margin:0 auto;">
+  <div class="input-area">
+    <textarea id="input" rows="1" placeholder="How can we help you today?"></textarea>
+    <button class="send-btn" id="sendBtn" title="Send">➤</button>
+  </div>
+  <div class="input-hint">Demo mode · No data stored · Ref #DEMO-001</div>
+</div>
+
+<script>
+const BOT_EMOJI = "🎧";
+
+const RESPONSES = {
+  greet: {
+    match: /\b(hi|hello|hey|howdy|good morning|good evening)\b/i,
+    handler: () => ({
+      text: "Hello! Welcome to Support. 👋 I'm here to help with your orders, returns, billing, or any product questions.\n\nWhat can I assist you with today?",
+      quick: ["Track my order", "Start a return", "Billing question", "Talk to a human"]
+    })
+  },
+  order: {
+    match: /\b(order|track|delivery|shipped|shipping|package|where is|dispatch)\b/i,
+    handler: () => ({
+      text: "Let me pull up your order details.",
+      card: {
+        tag: "Order status",
+        lines: [
+          "📦 Order #ORD-84721 — Shipped",
+          "🚚 Carrier: FedEx · Tracking: FX7291038",
+          "📍 Last seen: Bengaluru sorting facility",
+          "📅 Estimated delivery: Tomorrow by 9 PM"
+        ]
+      },
+      followup: "Would you like me to send a tracking link to your email, or is there anything else about this order?",
+      quick: ["Send tracking link", "Change delivery address", "Report a problem"]
+    })
+  },
+  return: {
+    match: /\b(return|refund|exchange|send back|money back|cancel)\b/i,
+    handler: () => ({
+      text: "I can help with that. Here's our return process:",
+      card: {
+        tag: "Returns & refunds",
+        lines: [
+          "✅ Free returns within 30 days of delivery",
+          "🔁 Exchanges processed in 2–3 business days",
+          "💳 Refunds issued to original payment method",
+          "📬 Drop-off points: FedEx, USPS, or schedule pickup"
+        ]
+      },
+      followup: "To start your return, I'll need your order number. Could you share that, or shall I look it up from your account?",
+      quick: ["Start return for #ORD-84721", "Find drop-off locations", "Check refund status"]
+    })
+  },
+  billing: {
+    match: /\b(bill|billing|invoice|charge|payment|price|cost|charged|subscription|plan)\b/i,
+    handler: () => ({
+      text: "I can look into billing for you.",
+      card: {
+        tag: "Billing summary",
+        lines: [
+          "💳 Card on file: Visa ending in 4242",
+          "📅 Last charge: ₹2,499 on May 18, 2026",
+          "🔄 Next renewal: June 18, 2026",
+          "📄 Invoices: Available in Account › Billing"
+        ]
+      },
+      followup: "Is there a specific charge you'd like me to investigate, or would you like to update your payment method?",
+      quick: ["Dispute a charge", "Update payment method", "Cancel subscription", "Download invoice"]
+    })
+  },
+  human: {
+    match: /\b(human|agent|person|real person|speak to|talk to|escalate|supervisor)\b/i,
+    handler: () => ({
+      text: "Of course! I'll connect you with a support agent now.",
+      card: {
+        tag: "Transferring",
+        lines: [
+          "⏱️ Estimated wait: ~3 minutes",
+          "📞 Or call us: 1-800-555-0199",
+          "📧 Email: support@yourbrand.com",
+          "🕐 Hours: Mon–Sat, 9 AM – 8 PM IST"
+        ]
+      },
+      followup: "I've shared your chat history with the agent so you won't need to repeat yourself. Is there anything else before I transfer?",
+      quick: ["No, transfer me now", "Actually, I'll stay with you", "Schedule a callback"]
+    })
+  },
+  password: {
+    match: /\b(password|login|sign in|can't log|forgot|reset|access|account)\b/i,
+    handler: () => ({
+      text: "No worries, account access issues are quick to fix!",
+      card: {
+        tag: "Account access",
+        lines: [
+          "1️⃣ Go to yourbrand.com/login",
+          "2️⃣ Click 'Forgot password'",
+          "3️⃣ Enter your email address",
+          "4️⃣ Check inbox for reset link (valid 15 min)"
+        ]
+      },
+      followup: "Did you receive the email? Sometimes it ends up in spam. Let me know and I can resend it.",
+      quick: ["Resend reset email", "Change my email", "Still having trouble"]
+    })
+  },
+  product: {
+    match: /\b(product|item|size|colour|color|stock|available|specifications|does it)\b/i,
+    handler: () => ({
+      text: "Happy to help with product questions! What product are you asking about? You can share the product name or SKU and I'll pull up the details, stock availability, and specs.",
+      quick: ["Check stock for an item", "Compare two products", "Find my size"]
+    })
+  },
+  thanks: {
+    match: /\b(thank|thanks|cheers|appreciate|that helps|perfect|great)\b/i,
+    handler: () => ({
+      text: "You're very welcome! 😊 Is there anything else I can help you with today? I'm happy to stay on until everything is sorted.",
+      quick: ["No, all good!", "Yes, one more thing", "Rate this conversation"]
+    })
+  },
+  bye: {
+    match: /\b(bye|goodbye|no|all good|that's all|done|nothing else)\b/i,
+    handler: () => ({
+      text: "Great! Thanks for reaching out. Your case reference is #DEMO-001. We've sent a summary to your email.\n\nHave a wonderful day! 👋",
+    })
+  },
+  fallback: {
+    handler: () => ({
+      text: "Thanks for your message. In a live environment, I'd connect this to your account and resolve it directly. For this demo, feel free to try one of the common topics below.",
+      quick: ["Track my order", "Start a return", "Billing question", "Talk to a human"]
+    })
+  }
+};
+
+function getResponse(text) {
+  for (const [key, config] of Object.entries(RESPONSES)) {
+    if (key === 'fallback') continue;
+    if (config.match && config.match.test(text)) return config.handler();
+  }
+  return RESPONSES.fallback.handler();
+}
+
+function now() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function appendMsg(role, payload, quick = []) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = role === 'bot' ? BOT_EMOJI : '🧑';
+
+  const col = document.createElement('div');
+  col.style.maxWidth = '100%';
+
+  if (typeof payload === 'string') {
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.style.whiteSpace = 'pre-wrap';
+    bubble.textContent = payload;
+    col.appendChild(bubble);
+  } else {
+    // structured bot reply
+    if (payload.text) {
+      const bubble = document.createElement('div');
+      bubble.className = 'msg-bubble';
+      bubble.style.whiteSpace = 'pre-wrap';
+      bubble.textContent = payload.text;
+      col.appendChild(bubble);
+    }
+    if (payload.card) {
+      const card = document.createElement('div');
+      card.className = 'info-card';
+      const tag = document.createElement('div');
+      tag.className = 'tag';
+      tag.textContent = payload.card.tag;
+      card.appendChild(tag);
+      payload.card.lines.forEach(line => {
+        const p = document.createElement('div');
+        p.textContent = line;
+        card.appendChild(p);
+      });
+      col.appendChild(card);
+    }
+    if (payload.followup) {
+      const bubble2 = document.createElement('div');
+      bubble2.className = 'msg-bubble';
+      bubble2.style.marginTop = '6px';
+      bubble2.textContent = payload.followup;
+      col.appendChild(bubble2);
+    }
+    quick = payload.quick || quick;
+  }
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = now();
+  col.appendChild(time);
+
+  if (quick.length) {
+    const qr = document.createElement('div');
+    qr.className = 'quick-replies';
+    quick.forEach(q => {
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.textContent = q;
+      btn.onclick = () => { sendMessage(q); qr.remove(); };
+      qr.appendChild(btn);
+    });
+    col.appendChild(qr);
+  }
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(col);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showTyping() {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot typing';
+  wrap.id = 'typing';
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = BOT_EMOJI;
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  [0,1,2].forEach(() => { const d = document.createElement('div'); d.className='dot'; bubble.appendChild(d); });
+  wrap.appendChild(avatar); wrap.appendChild(bubble);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() { document.getElementById('typing')?.remove(); }
+
+function sendMessage(text) {
+  if (!text.trim()) return;
+  appendMsg('user', text);
+  document.getElementById('input').value = '';
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+  setTimeout(() => {
+    removeTyping();
+    const res = getResponse(text);
+    appendMsg('bot', res);
+    document.getElementById('sendBtn').disabled = false;
+  }, 1000 + Math.random() * 600);
+}
+
+// Boot
+setTimeout(() => {
+  appendMsg('bot', {
+    text: "Hi there! Welcome to Support. 👋\n\nI'm here to help with orders, returns, billing, and product questions. What can I help you with?",
+    quick: ["Track my order", "Start a return", "Billing question", "Talk to a human"]
+  });
+}, 400);
+
+document.getElementById('sendBtn').addEventListener('click', () => sendMessage(document.getElementById('input').value));
+document.getElementById('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(e.target.value); }
+});
+document.getElementById('input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>
